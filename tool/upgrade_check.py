@@ -85,8 +85,17 @@ def open_settings():
     if tap_id(main, "btnSettings"):
         time.sleep(2)
         return dump()
-    print("no btnSettings on the main screen; ids were:",
-          [n["id"] for n in nodes(main) if n["id"]])
+    # No settings button in the layout: the app uses an options menu.
+    adb("shell", "input", "keyevent", "82")
+    time.sleep(2)
+    menu = dump()
+    print("MENU texts:", " | ".join(texts(menu)))
+    for candidate in ("الإعدادات", "اعدادات", "إعدادات", "الإحصاء", "الاحصائيات"):
+        if tap_text(menu, candidate):
+            time.sleep(2)
+            return dump()
+    print("no settings item in the menu either; ids were:",
+          [n["id"] for n in nodes(menu) if n["id"]])
     return None
 
 
