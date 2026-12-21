@@ -80,22 +80,46 @@ def count_on_screen(xml):
     return "?"
 
 
+def looks_like_settings(xml):
+    ids = [n["id"] for n in nodes(xml)]
+    if any(i.endswith("btnDark") or i.endswith("btnTheme") or i.endswith("btnSound") for i in ids):
+        return True
+    joined = " ".join(texts(xml))
+    return "الإعدادات" in joined or "الوضع" in joined
+
+
 def open_settings():
     main = dump()
     if tap_id(main, "btnSettings"):
         time.sleep(2)
-        return dump()
-    # No settings button in the layout: the app uses an options menu.
+        candidate = dump()
+        if looks_like_settings(candidate):
+            return candidate
+
+    for target_id in ("ring", "textCrescent", "textDhikr", "root"):
+        for node in nodes(main):
+            if node["id"].endswith(target_id):
+                x, y = node["center"]
+                adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "900")
+                time.sleep(2)
+                candidate = dump()
+                print(f"LONG_PRESS {target_id} ->", " | ".join(texts(candidate))[:160])
+                if looks_like_settings(candidate):
+                    print("SETTINGS_OPENED_BY_LONG_PRESS=", target_id)
+                    return candidate
+                adb("shell", "input", "keyevent", "4")
+                time.sleep(1)
+                main = dump()
+
     adb("shell", "input", "keyevent", "82")
     time.sleep(2)
     menu = dump()
     print("MENU texts:", " | ".join(texts(menu)))
-    for candidate in ("الإعدادات", "اعدادات", "إعدادات", "الإحصاء", "الاحصائيات"):
-        if tap_text(menu, candidate):
+    for candidate_text in ("الإعدادات", "اعدادات", "إعدادات", "الإحصاء", "الاحصائيات"):
+        if tap_text(menu, candidate_text):
             time.sleep(2)
             return dump()
-    print("no settings item in the menu either; ids were:",
-          [n["id"] for n in nodes(menu) if n["id"]])
+    print("settings not reachable from the main screen")
     return None
 
 
