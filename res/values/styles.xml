@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Subha" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorBackground">#ff0b251e</item>
+        <item name="android:textColorPrimary">#ffffffff</item>
+        <item name="android:textColorSecondary">#ffb8d8c6</item>
+        <item name="android:windowBackground">#ff0b251e</item>
+        <item name="android:colorPrimary">#ff00ff9f</item>
+        <item name="android:colorAccent">#ffd4af37</item>
+    </style>
+</resources>

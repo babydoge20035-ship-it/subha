@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView android:background="#ff0b251e" android:layout_width="fill_parent" android:layout_height="fill_parent" android:fillViewport="true"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="vertical" android:padding="16.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content">
+        <TextView android:textSize="28.0sp" android:textStyle="bold" android:textColor="#ffffffff" android:layout_width="fill_parent" android:layout_height="wrap_content" android:text="@string/stats" />
+        <TextView android:textSize="20.0sp" android:textColor="#ffffffff" android:id="@id/textDaily" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="16.0dip" android:text="@string/today" />
+        <TextView android:textSize="20.0sp" android:textColor="#ffffffff" android:id="@id/textAll" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:text="@string/all_time" />
+        <TextView android:textSize="16.0sp" android:textColor="#ffb8d8c6" android:id="@id/textGoal" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:text="@string/daily_goal" />
+        <ProgressBar android:id="@id/goalProgress" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:max="100" android:progress="0" android:progressTint="#ff00ff9f" style="?android:progressBarStyleHorizontal" />
+        <Button android:textSize="16.0sp" android:textColor="#ffffffff" android:id="@id/btnGoal" android:background="#ff12352a" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dip" android:text="@string/edit_goal" android:backgroundTint="#ff12352a" />
+        <TextView android:textSize="20.0sp" android:textStyle="bold" android:textColor="#ffffffff" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip" android:text="@string/per_dhikr" />
+        <LinearLayout android:orientation="vertical" android:id="@id/dhikrStats" android:layout_width="fill_parent" android:layout_height="wrap_content" />
+        <Button android:textSize="16.0sp" android:textColor="#ffffffff" android:id="@id/btnShare" android:background="#ff12352a" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="20.0dip" android:text="@string/share_stats" android:backgroundTint="#ff12352a" />
+    </LinearLayout>
+</ScrollView>

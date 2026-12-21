@@ -1,0 +1,106 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Restore the signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. Without it the build would sign with a throwaway key and phones would refuse the update."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Get apktool
+        run: curl -sSL -o "$RUNNER_TEMP/apktool.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
+
+      - name: Read app name and version
+        id: cfg
+        run: |
+          NAME=$(grep -oP '<string name="app_name">\K[^<]+' res/values/strings.xml)
+          VER=$(grep -oP 'versionName: \K.*' apktool.yml | tr -d ' ')
+          echo "app_name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "slug=Subha" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild the APK from this project
+        run: java -jar "$RUNNER_TEMP/apktool.jar" b . -o "$RUNNER_TEMP/unsigned.apk"
+
+      - name: Align and sign
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BUILD_TOOLS"
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --key-pass "env:KEY_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$RUNNER_TEMP/subha.apk" "$RUNNER_TEMP/aligned.apk"
+          echo "BUILD_TOOLS=$BUILD_TOOLS" >> "$GITHUB_ENV"
+
+      - name: Verify the signing key
+        run: |
+          EXPECTED="c3e0894787ad41cb8252d9b9664966b5d2d9d0f4f8c12b729ed46435773feb06"
+          ACTUAL=$("$BUILD_TOOLS/apksigner" verify --print-certs "$RUNNER_TEMP/subha.apk" | grep -m1 -i "certificate SHA-256 digest" | sed "s/.*digest: //" | tr -d ':' | tr 'A-F' 'a-f')
+          echo "expected: $EXPECTED"
+          echo "actual:   $ACTUAL"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::This APK is not signed with the stable key. Publishing it would break installing updates over the installed app."
+            exit 1
+          fi
+          echo "=== badging ==="
+          "$BUILD_TOOLS/aapt2" dump badging "$RUNNER_TEMP/subha.apk" | head -4
+          echo "=== v1 signature visible to keytool ==="
+          keytool -printcert -jarfile "$RUNNER_TEMP/subha.apk" | grep -m1 "SHA256:"
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          APK="out/${{ steps.cfg.outputs.slug }}-v${{ steps.cfg.outputs.version }}.apk"
+          cp "$RUNNER_TEMP/subha.apk" "$APK"
+          ls -l out
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cfg.outputs.slug }}-v${{ steps.cfg.outputs.version }}-apk
+          path: ${{ env.APK }}
+          if-no-files-found: error
+
+      - name: Publish release with the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.cfg.outputs.version }}-build${{ github.run_number }}"
+          gh release create "$TAG" "$APK" \
+            --repo "${{ github.repository }}" \
+            --title "${{ steps.cfg.outputs.app_name }} $TAG" \
+            --notes "Release APK built from the apktool project by GitHub Actions run ${{ github.run_number }}."

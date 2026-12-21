@@ -1,0 +1,44 @@
+.class public final synthetic Lcom/example/subha/StatsActivity$0;
+.super Ljava/lang/Object;
+.source "D8$$SyntheticClass"
+
+# interfaces
+.implements Landroid/view/View$OnClickListener;
+
+
+# annotations
+.annotation runtime Lcom/android/tools/r8/annotations/LambdaMethod;
+    holder = "Lcom/example/subha/StatsActivity;"
+    method = "lambda$onCreate$0"
+    proto = "(Landroid/view/View;)V"
+.end annotation
+
+
+# instance fields
+.field public final synthetic f$0:Lcom/example/subha/StatsActivity;
+
+
+# direct methods
+.method public synthetic constructor <init>(Lcom/example/subha/StatsActivity;)V
+    .locals 0
+
+    .line 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput-object p1, p0, Lcom/example/subha/StatsActivity$0;->f$0:Lcom/example/subha/StatsActivity;
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public final onClick(Landroid/view/View;)V
+    .locals 1
+
+    .line 0
+    iget-object v0, p0, Lcom/example/subha/StatsActivity$0;->f$0:Lcom/example/subha/StatsActivity;
+
+    invoke-virtual {v0, p1}, Lcom/example/subha/StatsActivity;->lambda$onCreate$0$com-example-subha-StatsActivity(Landroid/view/View;)V
+
+    return-void
+.end method

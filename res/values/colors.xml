@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_dark">#ff0b251e</color>
+    <color name="gold">#ffd4af37</color>
+    <color name="neon_mint">#ff00ff9f</color>
+    <color name="surface">#ff12352a</color>
+    <color name="text_primary">#ffffffff</color>
+    <color name="text_secondary">#ffb8d8c6</color>
+    <color name="white">#ffffffff</color>
+</resources>
