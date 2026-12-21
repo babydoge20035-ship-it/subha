@@ -33,3 +33,27 @@ over the previous one.
 
 `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
 No signing material is stored in this repository.
+
+## Bringing another app from a harness into this pipeline
+
+Apps built by an AI harness arrive as a finished APK with a throwaway signing
+key, which is why they will not install over an older copy of themselves. To
+give one the same treatment as this app:
+
+1. Get the APK from him and decompile it: `apktool d app.apk -o project`.
+2. Put the project in a new public repo (keep `smali/`, `res/`, the manifest and
+   `apktool.yml`; drop `build/` and any `.orig` files).
+3. Bump `versionCode` / `versionName` in `apktool.yml` so it installs over what
+   he already has.
+4. Generate one keystore for that app and store it as four repository secrets:
+   `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
+   `KEY_PASSWORD`.
+5. Copy `.github/workflows/build-apk.yml` from here. Replace the expected
+   fingerprint with that keystore's certificate SHA-256 (lowercase, no colons),
+   which the workflow checks against the finished APK before publishing.
+6. Push. A green run means every future build of that app installs over the
+   last one.
+
+The smali in such a repo is the app's own code from his APK. Nothing is
+reimplemented, and the built APK is verified against the original: same entries,
+same classes, same resources, same raw assets.
