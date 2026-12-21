@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Install v1, change state, install v2 over it, and report what survived.
 
-Everything here talks to a running emulator through adb. The app is not
-debuggable, so state is read from the screen (uiautomator) rather than from its
-private storage: what a person would see is what gets checked.
+The app is not debuggable, so everything is read from the screen through
+uiautomator: what a person would see is what gets checked.
 """
 import re
 import subprocess
@@ -13,12 +12,8 @@ import time
 PKG = "com.example.subha"
 
 
-def adb(*args, check=False):
-    result = subprocess.run(["adb", *args], capture_output=True, text=True)
-    if check and result.returncode != 0:
-        print(f"adb {' '.join(args)} failed: {result.stderr.strip()}")
-        sys.exit(1)
-    return result.stdout
+def adb(*args):
+    return subprocess.run(["adb", *args], capture_output=True, text=True).stdout
 
 
 def dump():
@@ -29,12 +24,16 @@ def dump():
 def nodes(xml):
     out = []
     for element in re.findall(r"<node[^>]*>", xml):
-        text = re.search(r'text="([^"]*)"', element)
+        def attr(name):
+            match = re.search(name + r'="([^"]*)"', element)
+            return match.group(1) if match else ""
         bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', element)
         if bounds:
             x1, y1, x2, y2 = map(int, bounds.groups())
             out.append({
-                "text": text.group(1) if text else "",
+                "text": attr("text"),
+                "id": attr("resource-id"),
+                "desc": attr("content-desc"),
                 "center": ((x1 + x2) // 2, (y1 + y2) // 2),
             })
     return out
@@ -44,7 +43,23 @@ def texts(xml):
     return [n["text"] for n in nodes(xml) if n["text"].strip()]
 
 
-def tap(needle, xml):
+def tap_id(xml, suffix):
+    for node in nodes(xml):
+        if node["id"].endswith(suffix):
+            x, y = node["center"]
+            adb("shell", "input", "tap", str(x), str(y))
+            return True
+    return False
+
+
+def text_of_id(xml, suffix):
+    for node in nodes(xml):
+        if node["id"].endswith(suffix):
+            return node["text"]
+    return None
+
+
+def tap_text(xml, needle):
     for node in nodes(xml):
         if needle in node["text"]:
             x, y = node["center"]
@@ -65,6 +80,16 @@ def count_on_screen(xml):
     return "?"
 
 
+def open_settings():
+    main = dump()
+    if tap_id(main, "btnSettings"):
+        time.sleep(2)
+        return dump()
+    print("no btnSettings on the main screen; ids were:",
+          [n["id"] for n in nodes(main) if n["id"]])
+    return None
+
+
 def main():
     v1, v2 = sys.argv[1], sys.argv[2]
 
@@ -74,37 +99,47 @@ def main():
 
     first = dump()
     print("BEFORE texts:", " | ".join(texts(first)))
+    print("BEFORE ids:", [n["id"].split("/")[-1] for n in nodes(first) if n["id"]])
 
     print("== tap the counter 7 times ==")
     for _ in range(7):
-        if not tap("اضغط", first):
-            print("counter button not found by text, tapping the middle of the screen")
+        if not tap_text(first, "اضغط"):
             adb("shell", "input", "tap", "160", "560")
         time.sleep(0.4)
     time.sleep(1)
-
     after_taps = dump()
     print("AFTER_TAPS texts:", " | ".join(texts(after_taps)))
     count_before = count_on_screen(after_taps)
     print("COUNT_BEFORE=", count_before)
 
     print("== change one setting ==")
-    launch(".SettingsActivity")
-    settings_before = dump()
-    print("SETTINGS_BEFORE texts:", " | ".join(texts(settings_before)))
-    toggled = None
-    for candidate in ("الوضع", "الليل", "الصوت", "الاهتزاز", "الحفظ"):
-        if tap(candidate, settings_before):
-            toggled = candidate
-            break
-    time.sleep(1.5)
-    settings_after = dump()
-    print("SETTINGS_AFTER_TAP texts:", " | ".join(texts(settings_after)))
-    print("TOGGLED_MATCH=", toggled)
+    settings_before = open_settings()
+    setting_id = None
+    setting_before = None
+    setting_after = None
+    if settings_before:
+        print("SETTINGS texts:", " | ".join(texts(settings_before)))
+        print("SETTINGS ids:", [n["id"].split("/")[-1] for n in nodes(settings_before) if n["id"]])
+        for candidate in ("btnDark", "btnTheme", "btnSound", "btnHaptics"):
+            value = text_of_id(settings_before, candidate)
+            if value is not None:
+                setting_id = candidate
+                setting_before = value
+                break
+        if setting_id:
+            tap_id(settings_before, setting_id)
+            time.sleep(1.5)
+            settings_after = dump()
+            setting_after = text_of_id(settings_after, setting_id)
+            print("SETTING_ID=", setting_id)
+            print("SETTING_BEFORE=", setting_before)
+            print("SETTING_AFTER_TAP=", setting_after)
+        else:
+            print("no toggle found by id")
 
     print("== install v2 over v1, no uninstall ==")
     install = adb("install", "-r", v2).strip()
-    print("INSTALL_OVER:", install)
+    print("INSTALL_OVER:", install.replace("\n", " "))
     print("INSTALL_OVER_OK=", "Success" in install)
 
     print("== relaunch and read the state back ==")
@@ -117,12 +152,10 @@ def main():
     print("COUNT_AFTER=", count_after)
     print("COUNT_SURVIVED=", count_before == count_after and count_before != "0")
 
-    launch(".SettingsActivity")
-    settings_upgraded = dump()
-    print("SETTINGS_AFTER_UPGRADE texts:", " | ".join(texts(settings_upgraded)))
-
-    print("== installed version ==")
-    print(adb("shell", "dumpsys", "package", PKG, "|", "grep", "-E", "versionCode|versionName").strip())
+    settings_upgraded = open_settings()
+    if settings_upgraded and setting_id:
+        print("SETTING_AFTER_UPGRADE=", text_of_id(settings_upgraded, setting_id))
+        print("SETTING_SURVIVED=", text_of_id(settings_upgraded, setting_id) == setting_after)
 
 
 if __name__ == "__main__":
